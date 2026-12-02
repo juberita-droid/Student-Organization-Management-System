@@ -89,14 +89,10 @@ class ServiceLayerTest extends TestCase
             'member_id' => $member->id, 'activity_id' => $activity->id, 'status' => 'present',
         ]);
 
-        // NOTE: "/attendance/{id}" (attendance.show) is intentionally not listed.
-        // resources/views/attendance/show.blade.php contains a stray Markdown
-        // code fence that makes Blade fail to compile; that bug existed before
-        // the service refactoring and is unrelated to it.
         foreach ([
             '/admin/dashboard', '/admin/users', '/members', '/members/create',
             "/members/{$member->id}", "/members/{$member->id}/edit",
-            '/attendance', '/attendance/create',
+            '/attendance', '/attendance/create', "/attendance/{$attendance->id}",
             "/attendance/{$attendance->id}/edit", '/activities', '/activities/create',
             "/activities/{$activity->id}", "/activities/{$activity->id}/edit",
             '/announcements', '/announcements/create', "/announcements/{$announcement->id}",

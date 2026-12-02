@@ -71,9 +71,12 @@ The full PHPUnit suite was run on the original code and again after the refactor
 
 Moving queries and business rules out of the controllers into dedicated service classes made each controller short and focused on HTTP concerns, while the rules (announcement visibility, one attendance per member per activity, role-assignment safeguards) now live in exactly one place each. This makes the system easier to read, change, and test, and lets modules reuse each other's logic (for example the dashboard reuses the member, activity, announcement, attendance, and user services) without duplicating code.
 
-## Known pre-existing issues (not caused by the refactor)
+## Other fixes made while testing
 
-These exist in the original project and were left unchanged:
+Running the test suite before the refactor showed 19 failures that already existed in the original project. They were fixed in a separate step so the refactor could be verified independently:
 
-1. `routes/auth.php` only defines `login` and `logout`. Breeze's registration, password reset, password confirmation, and email verification routes are missing, so those screens/tests fail (this includes the `verification.send` route used by the profile page, which makes `GET /profile` return 500).
-2. `resources/views/attendance/show.blade.php` contains a stray Markdown code fence (```` ``` ````) that makes Blade fail to compile, so the attendance detail page returns 500. Stray fences also appear in other views (`attendance/create`, `attendance/index`, `attendance/edit`, `activities/create`, `activities/edit`, `activities/show`).
+1. `routes/auth.php` only defined `login` and `logout`. The standard Breeze routes (registration, forgot/reset password, confirm password, password update, email verification) were restored. This also fixed `GET /profile`, which returned 500 because `verification.send` was not defined.
+2. Stray Markdown code fences (```` ``` ````) were removed from seven Blade views (`attendance/create`, `index`, `edit`, `show`; `activities/create`, `edit`, `show`). They made Blade fail to compile, e.g. the attendance detail page returned 500.
+3. `tests/Feature/ExampleTest.php` expected `/` to return 200, but the app intentionally redirects `/` to the login page; the test now asserts that redirect and that `/login` renders.
+
+Result: the full suite passes (57 tests).
