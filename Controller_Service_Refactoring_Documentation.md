@@ -76,7 +76,7 @@ Moving queries and business rules out of the controllers into dedicated service 
 Running the test suite before the refactor showed 19 failures that already existed in the original project. They were fixed in a separate step so the refactor could be verified independently:
 
 1. `routes/auth.php` only defined `login` and `logout`. The standard Breeze routes (registration, forgot/reset password, confirm password, password update, email verification) were restored. This also fixed `GET /profile`, which returned 500 because `verification.send` was not defined.
-2. Stray Markdown code fences (```` ``` ````) were removed from seven Blade views (`attendance/create`, `index`, `edit`, `show`; `activities/create`, `edit`, `show`). They made Blade fail to compile, e.g. the attendance detail page returned 500.
+2. Stray Markdown code fences (```` ``` ````) were removed from seven Blade views (`attendance/create`, `index`, `edit`, `show`; `activities/create`, `edit`, `show`). In addition, `attendance/show.blade.php` closed its `header` slot with `</x-app-layout>` instead of `</x-slot>`, which made Blade fail to compile and the attendance detail page return 500.
 3. `tests/Feature/ExampleTest.php` expected `/` to return 200, but the app intentionally redirects `/` to the login page; the test now asserts that redirect and that `/login` renders.
 
 Result: the full suite passes (57 tests).
