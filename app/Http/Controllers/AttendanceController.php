@@ -2,21 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\DuplicateAttendanceException;
 use App\Models\Attendance;
-use App\Models\Member;
-use App\Models\Activity;
+use App\Services\AttendanceService;
 use Illuminate\Http\Request;
 
 class AttendanceController extends Controller
 {
+    public function __construct(
+        protected AttendanceService $attendanceService
+    ) {}
+
     /**
      * Display attendance records.
      */
     public function index()
     {
-        $attendances = Attendance::with(['member', 'activity'])
-            ->latest()
-            ->paginate(10);
+        $attendances = $this->attendanceService->paginate();
 
         return view('attendance.index', compact('attendances'));
     }
@@ -26,13 +28,7 @@ class AttendanceController extends Controller
      */
     public function create()
     {
-        $members = Member::orderBy('last_name')
-            ->orderBy('first_name')
-            ->get();
-
-        $activities = Activity::orderBy('activity_date', 'desc')
-            ->orderBy('start_time')
-            ->get();
+        ['members' => $members, 'activities' => $activities] = $this->attendanceService->formOptions();
 
         return view('attendance.create', compact('members', 'activities'));
     }
@@ -50,19 +46,13 @@ class AttendanceController extends Controller
             'check_out' => 'nullable|date_format:H:i|after_or_equal:check_in',
         ]);
 
-        $alreadyExists = Attendance::where('member_id', $validated['member_id'])
-            ->where('activity_id', $validated['activity_id'])
-            ->exists();
-
-        if ($alreadyExists) {
+        try {
+            $this->attendanceService->create($validated);
+        } catch (DuplicateAttendanceException $e) {
             return back()
                 ->withInput()
-                ->withErrors([
-                    'member_id' => 'Attendance for this member and activity already exists.'
-                ]);
+                ->withErrors(['member_id' => $e->getMessage()]);
         }
-
-        Attendance::create($validated);
 
         return redirect()
             ->route('attendance.index')
@@ -74,7 +64,7 @@ class AttendanceController extends Controller
      */
     public function show(Attendance $attendance)
     {
-        $attendance->load(['member', 'activity']);
+        $attendance = $this->attendanceService->withRelations($attendance);
 
         return view('attendance.show', compact('attendance'));
     }
@@ -84,13 +74,7 @@ class AttendanceController extends Controller
      */
     public function edit(Attendance $attendance)
     {
-        $members = Member::orderBy('last_name')
-            ->orderBy('first_name')
-            ->get();
-
-        $activities = Activity::orderBy('activity_date', 'desc')
-            ->orderBy('start_time')
-            ->get();
+        ['members' => $members, 'activities' => $activities] = $this->attendanceService->formOptions();
 
         return view('attendance.edit', compact(
             'attendance',
@@ -112,20 +96,13 @@ class AttendanceController extends Controller
             'check_out' => 'nullable|date_format:H:i|after_or_equal:check_in',
         ]);
 
-        $alreadyExists = Attendance::where('member_id', $validated['member_id'])
-            ->where('activity_id', $validated['activity_id'])
-            ->where('id', '!=', $attendance->id)
-            ->exists();
-
-        if ($alreadyExists) {
+        try {
+            $this->attendanceService->update($attendance, $validated);
+        } catch (DuplicateAttendanceException $e) {
             return back()
                 ->withInput()
-                ->withErrors([
-                    'member_id' => 'Attendance for this member and activity already exists.'
-                ]);
+                ->withErrors(['member_id' => $e->getMessage()]);
         }
-
-        $attendance->update($validated);
 
         return redirect()
             ->route('attendance.index')
@@ -137,7 +114,7 @@ class AttendanceController extends Controller
      */
     public function destroy(Attendance $attendance)
     {
-        $attendance->delete();
+        $this->attendanceService->delete($attendance);
 
         return redirect()
             ->route('attendance.index')

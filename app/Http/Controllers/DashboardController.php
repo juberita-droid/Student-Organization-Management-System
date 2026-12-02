@@ -2,17 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Activity;
-use App\Models\Announcement;
-use App\Models\Attendance;
-use App\Models\Member;
-use App\Models\User;
+use App\Services\DashboardService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    public function __construct(
+        protected DashboardService $dashboardService
+    ) {}
+
     /**
      * /dashboard keeps working for everyone: it sends each user to the
      * dashboard that matches their role. A user without a valid role is denied.
@@ -37,13 +37,7 @@ class DashboardController extends Controller
      */
     public function admin(): View
     {
-        return view('admin.dashboard', [
-            'memberCount' => Member::count(),
-            'activityCount' => Activity::count(),
-            'announcementCount' => Announcement::count(),
-            'attendanceCount' => Attendance::count(),
-            'userCount' => User::count(),
-        ]);
+        return view('admin.dashboard', $this->dashboardService->adminStatistics());
     }
 
     /**
@@ -51,16 +45,6 @@ class DashboardController extends Controller
      */
     public function member(): View
     {
-        return view('member.dashboard', [
-            'announcements' => Announcement::where('status', 'published')
-                ->latest('publish_date')
-                ->latest()
-                ->take(3)
-                ->get(),
-            'activities' => Activity::where('status', 'upcoming')
-                ->orderBy('activity_date')
-                ->take(5)
-                ->get(),
-        ]);
+        return view('member.dashboard', $this->dashboardService->memberOverview());
     }
 }

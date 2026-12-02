@@ -3,16 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Member;
+use App\Services\MemberService;
 use Illuminate\Http\Request;
 
 class MemberController extends Controller
 {
+    public function __construct(
+        protected MemberService $memberService
+    ) {}
+
     /**
      * Display all members.
      */
     public function index()
     {
-        $members = Member::latest()->paginate(10);
+        $members = $this->memberService->paginate();
 
         return view('members.index', compact('members'));
     }
@@ -41,7 +46,7 @@ class MemberController extends Controller
             'status' => 'required|in:active,inactive,alumni',
         ]);
 
-        Member::create($validated);
+        $this->memberService->create($validated);
 
         return redirect()
             ->route('members.index')
@@ -80,7 +85,7 @@ class MemberController extends Controller
             'status' => 'required|in:active,inactive,alumni',
         ]);
 
-        $member->update($validated);
+        $this->memberService->update($member, $validated);
 
         return redirect()
             ->route('members.index')
@@ -92,7 +97,7 @@ class MemberController extends Controller
      */
     public function destroy(Member $member)
     {
-        $member->delete();
+        $this->memberService->delete($member);
 
         return redirect()
             ->route('members.index')

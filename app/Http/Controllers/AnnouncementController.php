@@ -3,22 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\Announcement;
+use App\Services\AnnouncementService;
 use Illuminate\Http\Request;
 
 class AnnouncementController extends Controller
 {
+    public function __construct(
+        protected AnnouncementService $announcementService
+    ) {}
+
     public function index(Request $request)
     {
-        $query = Announcement::query();
-
         // Members only see published announcements; admins see everything.
-        if (! $request->user()->isAdmin()) {
-            $query->where('status', 'published');
-        }
-
-        $announcements = $query->latest('publish_date')
-            ->latest()
-            ->paginate(10);
+        $announcements = $this->announcementService->paginateFor($request->user());
 
         return view('announcements.index', compact('announcements'));
     }
@@ -37,7 +34,7 @@ class AnnouncementController extends Controller
             'publish_date' => 'nullable|date',
         ]);
 
-        Announcement::create($validated);
+        $this->announcementService->create($validated);
 
         return redirect()
             ->route('announcements.index')
@@ -47,7 +44,7 @@ class AnnouncementController extends Controller
     public function show(Request $request, Announcement $announcement)
     {
         // Members must not be able to open drafts/archived items by guessing the id.
-        if (! $request->user()->isAdmin() && $announcement->status !== 'published') {
+        if (! $this->announcementService->isVisibleTo($announcement, $request->user())) {
             abort(404);
         }
 
@@ -68,7 +65,7 @@ class AnnouncementController extends Controller
             'publish_date' => 'nullable|date',
         ]);
 
-        $announcement->update($validated);
+        $this->announcementService->update($announcement, $validated);
 
         return redirect()
             ->route('announcements.index')
@@ -77,7 +74,7 @@ class AnnouncementController extends Controller
 
     public function destroy(Announcement $announcement)
     {
-        $announcement->delete();
+        $this->announcementService->delete($announcement);
 
         return redirect()
             ->route('announcements.index')

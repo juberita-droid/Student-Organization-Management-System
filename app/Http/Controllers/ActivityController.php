@@ -3,16 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\Activity;
+use App\Services\ActivityService;
 use Illuminate\Http\Request;
 
 class ActivityController extends Controller
 {
+    public function __construct(
+        protected ActivityService $activityService
+    ) {}
+
     /**
      * Display a listing of activities.
      */
     public function index()
     {
-        $activities = Activity::latest('activity_date')->paginate(10);
+        $activities = $this->activityService->paginate();
 
         return view('activities.index', compact('activities'));
     }
@@ -40,7 +45,7 @@ class ActivityController extends Controller
             'status' => 'required|in:upcoming,ongoing,completed,cancelled',
         ]);
 
-        Activity::create($validated);
+        $this->activityService->create($validated);
 
         return redirect()
             ->route('activities.index')
@@ -78,7 +83,7 @@ class ActivityController extends Controller
             'status' => 'required|in:upcoming,ongoing,completed,cancelled',
         ]);
 
-        $activity->update($validated);
+        $this->activityService->update($activity, $validated);
 
         return redirect()
             ->route('activities.index')
@@ -90,7 +95,7 @@ class ActivityController extends Controller
      */
     public function destroy(Activity $activity)
     {
-        $activity->delete();
+        $this->activityService->delete($activity);
 
         return redirect()
             ->route('activities.index')

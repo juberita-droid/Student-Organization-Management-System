@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\CannotChangeOwnRoleException;
+use App\Exceptions\RoleNotConfiguredException;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\UserService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -15,11 +18,15 @@ use Illuminate\View\View;
  */
 class UserController extends Controller
 {
+    public function __construct(
+        protected UserService $userService
+    ) {}
+
     public function index(): View
     {
         $this->authorize('admin');
 
-        $users = User::with('role')->orderBy('name')->paginate(10);
+        $users = $this->userService->paginateWithRoles();
 
         return view('admin.users.index', compact('users'));
     }
@@ -33,18 +40,13 @@ class UserController extends Controller
             'role' => ['required', 'string', Rule::in([Role::ADMIN, Role::MEMBER])],
         ]);
 
-        // An administrator cannot change their own role. This also guarantees
-        // the system can never be left without an administrator.
-        if ($request->user()->is($user)) {
-            return back()->withErrors(['role' => 'You cannot change your own role.']);
+        try {
+            $this->userService->changeRole($request->user(), $user, $validated['role']);
+        } catch (CannotChangeOwnRoleException $e) {
+            return back()->withErrors(['role' => $e->getMessage()]);
+        } catch (RoleNotConfiguredException $e) {
+            abort(500, $e->getMessage());
         }
-
-        $roleId = Role::idFor($validated['role']);
-
-        abort_if($roleId === null, 500, 'Role is not configured. Run: php artisan migrate');
-
-        // role_id is not mass assignable, so it is set explicitly here.
-        $user->forceFill(['role_id' => $roleId])->save();
 
         return back()->with('success', "Role for {$user->name} updated to ".ucfirst($validated['role']).'.');
     }
